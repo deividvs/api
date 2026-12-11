@@ -1,0 +1,69 @@
+# tracking-capi
+
+Tracking server-side com deduplicação: o evento de compra vai pelo servidor (Meta Conversions API + GA4 Measurement Protocol) com o **mesmo `event_id`** que o Pixel disparou no browser.
+
+## Fluxo
+
+```
+Página ── gera event_id (UUID v4) ── fbq(..., {eventID}) ──► Meta (browser)
+   │  grava sessão (fbp, fbc, _ga, IP, UA, UTMs) ──► Edge Function track-session ──► tracking.sessions
+   └─ link do checkout com src=<event_id>
+Checkout (Hotmart) ── webhook ──► Edge Function webhook
+   valida hottok → tracking.webhook_inbox (sem PII) → junta com a sessão pelo event_id
+   → hash SHA-256 da PII → tracking.tracking_events → Meta CAPI (mesmo event_id) + GA4 MP
+```
+
+## Banco (Supabase CENTRAL, `kcpbemdzalwzvdjgpjlg`, schema `tracking`)
+
+| Tabela | Chave de idempotência | Conteúdo |
+|---|---|---|
+| `sessions` | `event_id` | Sinais do browser. O webhook não traz o IP nem o UA do comprador. |
+| `webhook_inbox` | `(platform, delivery_id)` | Toda entrega de webhook, payload **sem** dados pessoais. |
+| `tracking_events` | `(platform, transaction_id)` | Uma linha por venda, com atribuição, hashes e status de envio. |
+
+RLS ligado nas três, sem policies; `anon` e `authenticated` sem nenhum privilégio. O acesso é só pelo servidor (Edge Functions). Migrations em `supabase/migrations/`.
+
+Regras de dados:
+- PII só como SHA-256 (hex) depois de normalizar: email em minúsculo e sem espaços; telefone só dígitos com DDI e sem zeros à esquerda; nome em minúsculo e sem pontuação.
+- `fbp`, `fbc`, IP e UA **não** levam hash (é o que a Meta pede).
+- `utm_content` = `adset.name + "_" + ad.name` é gravado **cru**. `adset_name` e `ad_name` são derivados best-effort (`utm_split_ambiguo` marca os casos duvidosos).
+
+## Versões de API
+
+| Integração | Versão |
+|---|---|
+| Meta Conversions API | Graph **v26.0**, configurável em `META_GRAPH_VERSION` |
+| GA4 Measurement Protocol | `https://www.google-analytics.com/mp/collect` |
+| Hotmart | Webhook **2.0.0** (hottok no header `x-hotmart-hottok` ou no campo `hottok` do corpo) |
+| Supabase | Chaves novas (`SUPABASE_SECRET_KEYS`), funções com `verify_jwt=false` e autenticação no código |
+
+## Secrets (Edge Functions do projeto CENTRAL)
+
+Criar no painel: **Edge Functions → Secrets** (https://supabase.com/dashboard/project/kcpbemdzalwzvdjgpjlg/functions/secrets). Nunca no código nem no front.
+
+| Nome | Para quê | Fase |
+|---|---|---|
+| `HOTMART_HOTTOK` | Validar o webhook | 2 |
+| `META_PIXEL_ID` | Endpoint `/{pixel_id}/events` | 3 |
+| `META_CAPI_TOKEN` | Token de acesso da CAPI | 3 |
+| `META_GRAPH_VERSION` | `v26.0` | 3 |
+| `META_TEST_EVENT_CODE` | Só durante o teste (apagar em produção) | 3 |
+| `GA4_MEASUREMENT_ID` | `G-XXXXXXX` | 4 |
+| `GA4_API_SECRET` | Secret do Measurement Protocol | 4 |
+| `TRACKING_ALLOWED_ORIGINS` | Domínios das páginas (CORS do `track-session`), separados por vírgula | 1 |
+
+`SUPABASE_URL`, `SUPABASE_DB_URL` e `SUPABASE_SECRET_KEYS` já existem por padrão.
+
+## Pendências conhecidas
+
+- **`src` no webhook ainda não confirmado.** Os payloads de teste da Hotmart guardados em `carimbo.eventos` não trazem `data.purchase.origin`. Validar com uma compra real usando `?src=<uuid>` antes da Fase 3.
+
+## Fases
+
+0. Fundação (schema, RLS, secrets) ✅
+1. Captura na página
+2. Receiver do webhook
+3. Hash + Meta CAPI com dedup
+4. GA4 Measurement Protocol
+5. Painel
+6. Validador
