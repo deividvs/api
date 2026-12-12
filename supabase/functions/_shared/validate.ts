@@ -3,8 +3,11 @@
 
 const UUID_V4 = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 // Formatos da doc da Meta (parameters/fbp-and-fbc): fb.{subdomainIndex}.{creationTime ms}.{random|fbclid}
-const FBP = /^fb\.\d\.\d{10,13}\.\d{1,20}$/;
-const FBC = /^fb\.\d\.\d{10,13}\.[A-Za-z0-9_\-]{1,480}$/;
+// O Pixel/Parameter Builder atual acrescenta um 5º segmento (sufixo) — visto em produção na tri. em 2026-12-12.
+// Aceito opcional e guardo o valor inteiro, sem alterar (a Meta pede o cookie como está).
+const SUFIXO = "(\\.[A-Za-z0-9_\\-]{1,64})?";
+const FBP = new RegExp("^fb\\.\\d\\.\\d{10,13}\\.\\d{1,20}" + SUFIXO + "$");
+const FBC = new RegExp("^fb\\.\\d\\.\\d{10,13}\\.[A-Za-z0-9_\\-]{1,480}" + SUFIXO + "$");
 // client_id do GA4 = "<número>.<timestamp>"
 const GA_CLIENT_ID = /^\d{1,20}\.\d{1,20}$/;
 const EVENT_NAME = /^[A-Za-z][A-Za-z0-9_]{0,63}$/;

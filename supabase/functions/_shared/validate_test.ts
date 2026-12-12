@@ -16,6 +16,10 @@ Deno.test("fbp e fbc no formato da Meta", () => {
   const fbc = "fb.1.1554763741205.AbCdEfGhIjKlMnOpQrStUvWxYz1234567890";
   assertEquals(v.fbc(fbc), fbc); // preserva maiúsculas
   assertEquals(v.fbc("fb.1.1554763741205.<script>"), null);
+  // 5º segmento (sufixo do Pixel atual)
+  assertEquals(v.fbp("fb.1.1796000000000.123456789012345678.AQABAQAB"), "fb.1.1796000000000.123456789012345678.AQABAQAB");
+  assertEquals(v.fbc("fb.1.1554763741205.IwAR3xYz.AQABAQAB"), "fb.1.1554763741205.IwAR3xYz.AQABAQAB");
+  assertEquals(v.fbp("fb.1.1796000000000.1.a.b"), null);
 });
 
 Deno.test("client_id do GA4", () => {
