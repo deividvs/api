@@ -12,7 +12,7 @@ Depois do código do Pixel da Meta (e do gtag/GTM, se houver):
   data-endpoint="https://kcpbemdzalwzvdjgpjlg.supabase.co/functions/v1/track-session"
   data-pixel-event="InitiateCheckout"
   data-ga-id="G-XXXXXXX"
-  data-checkout-hosts="pay.hotmart.com"
+  data-checkout-hosts="pay.hotmart.com,hotm.art"
   defer></script>
 ```
 
@@ -24,7 +24,7 @@ Depois do código do Pixel da Meta (e do gtag/GTM, se houver):
     endpoint: "https://kcpbemdzalwzvdjgpjlg.supabase.co/functions/v1/track-session",
     pixelEvent: "InitiateCheckout",
     gaId: "G-XXXXXXX",
-    checkoutHosts: "pay.hotmart.com"
+    checkoutHosts: "pay.hotmart.com,hotm.art"
   };
 </script>
 <script src="https://SEU-DOMINIO/tracking.js"></script>

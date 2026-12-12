@@ -12,7 +12,7 @@
  *   data-endpoint        URL da função: https://<ref>.supabase.co/functions/v1/track-session  (obrigatório)
  *   data-pixel-event     evento do Pixel no clique (padrão: InitiateCheckout)
  *   data-ga-id           Measurement ID do GA4 (G-XXXX), para pegar o client_id via gtag
- *   data-checkout-hosts  domínios do checkout, separados por vírgula (padrão: pay.hotmart.com)
+ *   data-checkout-hosts  domínios do checkout, separados por vírgula (padrão: pay.hotmart.com,hotm.art)
  *   data-src-param       nome do parâmetro (padrão: src)
  *
  * Sem dependências. Não lê nem envia dados pessoais (email, telefone, nome).
@@ -33,7 +33,7 @@
   var PIXEL_EVENT = opt("pixelEvent", "data-pixel-event", "InitiateCheckout");
   var GA_ID = opt("gaId", "data-ga-id", "");
   var SRC_PARAM = opt("srcParam", "data-src-param", "src");
-  var CHECKOUT_HOSTS = opt("checkoutHosts", "data-checkout-hosts", "pay.hotmart.com")
+  var CHECKOUT_HOSTS = opt("checkoutHosts", "data-checkout-hosts", "pay.hotmart.com,hotm.art")
     .split(",").map(function (h) { return h.trim().toLowerCase(); }).filter(Boolean);
   var UTM_KEYS = ["utm_source", "utm_medium", "utm_campaign", "utm_content", "utm_term"];
 
