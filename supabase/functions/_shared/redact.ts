@@ -11,7 +11,7 @@ const CHAVES_SENSIVEIS = new Set([
   "email", "name", "first_name", "last_name", "document", "document_type",
   "phone", "checkout_phone", "checkout_phone_code", "cellphone",
   "address", "zipcode", "zip", "city", "state", "neighborhood", "number", "complement",
-  "buyer_ip", "ip", "hottok", "ucode",
+  "buyer_ip", "ip", "hottok", "ucode", "support_email",
 ]);
 
 export function redact(value: unknown): unknown {

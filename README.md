@@ -67,13 +67,14 @@ Criar no painel: **Edge Functions → Secrets** (https://supabase.com/dashboard/
 - Enquanto o secret `HOTMART_HOTTOK` não existir, responde `500 nao_configurado` (de propósito: a Hotmart reenvia depois).
 - Fluxo: valida o `hottok` (header `x-hotmart-hottok` ou corpo, comparação em tempo constante) → grava em `webhook_inbox` sem PII (`_shared/redact.ts`), idempotente por `delivery_id` → evento de compra vira uma linha por transação em `tracking_events`, com hash SHA-256 da PII (`_shared/hash.ts`) e atribuição pelo `src` (`ok`, `sem_src`, `src_sem_sessao`). `capi_status`/`ga4_status` ficam pendentes (Fases 3 e 4).
 - Status só avança (pending → approved → completed → disputed → refunded → chargeback); o `event_id` não muda depois de gravado.
-- Para ligar: (1) criar o secret `HOTMART_HOTTOK` no painel; (2) cadastrar a URL acima na Hotmart (Ferramentas → Webhook, versão 2.0.0), sem mexer no webhook da `carimbo-hotmart`; (3) fazer uma compra real a partir da `tri.` e conferir `atribuicao='ok'`.
+- **Ligado em 2026-12-12:** secret `HOTMART_HOTTOK` criado; webhook `TRACKING CAPI | Supabase` cadastrado na Hotmart (2.0.0, todos os produtos, 9 eventos de compra). Teste da Hotmart: 9/9 entregas processadas, 0 erros, nenhum `@` no inbox (o `product.support_email` também é removido, versão 3 da função). Registros de teste apagados.
+- Passos que foram seguidos para ligar: (1) criar o secret `HOTMART_HOTTOK` no painel; (2) cadastrar a URL acima na Hotmart (Ferramentas → Webhook, versão 2.0.0), sem mexer no webhook da `carimbo-hotmart`; (3) fazer uma compra real a partir da `tri.` e conferir `atribuicao='ok'`.
 
 ## Fases
 
 0. Fundação (schema, RLS, secrets) ✅
 1. Captura na página ✅ (`snippet/tracking.js` + edge function `track-session`)
-2. Receiver do webhook ✅ código + no ar (`hotmart-webhook`); falta o secret `HOTMART_HOTTOK` e cadastrar a URL na Hotmart
+2. Receiver do webhook ✅ (`hotmart-webhook` ligado na Hotmart em 2026-12-12; falta só a compra real para confirmar o `src`)
 3. Hash + Meta CAPI com dedup
 4. GA4 Measurement Protocol
 5. Painel

@@ -72,8 +72,10 @@ Deno.test("venda: src com reserva em xcod/sck; sem origem = null", () => {
 });
 
 Deno.test("redact: nada pessoal sobra no inbox", () => {
-  const r = JSON.stringify(redact({ ...payload("PURCHASE_APPROVED"), hottok: "segredo" }));
-  for (const pii of ["Fulano", "Exemplo", "98765", "00000000000", "01310", "São Paulo", "Rua X", "segredo"]) {
+  const p = payload("PURCHASE_APPROVED");
+  (p.data.product as Record<string, unknown>).support_email = "suporte@produtor.com";
+  const r = JSON.stringify(redact({ ...p, hottok: "segredo" }));
+  for (const pii of ["produtor.com", "Fulano", "Exemplo", "98765", "00000000000", "01310", "São Paulo", "Rua X", "segredo"]) {
     assert(!r.includes(pii), `vazou: ${pii}`);
   }
   assert(r.includes("HP0000000001") && r.includes("497.9") && r.includes(EVENT_ID));
