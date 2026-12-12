@@ -8,3 +8,7 @@ verify_jwt = false
 # A autenticação é o hottok (secret HOTMART_HOTTOK), conferido no código.
 [functions.hotmart-webhook]
 verify_jwt = false
+
+# Reenvio para a Meta CAPI: só com a chave do projeto (agendador/painel), nunca pelo navegador.
+[functions.send-capi]
+verify_jwt = true

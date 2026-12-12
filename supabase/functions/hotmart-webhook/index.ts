@@ -9,6 +9,10 @@ import { redact } from "../_shared/redact.ts";
 import { readDelivery, readHottok, readSale, splitName, splitUtmContent } from "../_shared/parsers/hotmart.ts";
 import * as h from "../_shared/hash.ts";
 import { isUuidV4 } from "../_shared/validate.ts";
+import { processarPendentes } from "../_shared/capi.ts";
+
+// Disponível no runtime das Edge Functions: mantém a tarefa viva depois da resposta.
+declare const EdgeRuntime: { waitUntil(p: Promise<unknown>): void } | undefined;
 
 const MAX_BODY = 256 * 1024;
 
@@ -76,6 +80,10 @@ Deno.serve(async (req) => {
     await sql`update tracking.webhook_inbox set process_error = ${msg} where id = ${inboxId}`.catch(() => {});
     return json(500, { error: "falha_ao_processar" }); // reentrega tenta de novo
   }
+
+  // 3) Fase 3: tenta enviar já para a Meta, sem atrasar a resposta à Hotmart. Falha fica pendente para o send-capi.
+  const envio = processarPendentes(sql, 5).catch((e) => console.error("capi:", (e as Error).message));
+  if (typeof EdgeRuntime !== "undefined") EdgeRuntime.waitUntil(envio);
 
   return json(200, { ok: true });
 });

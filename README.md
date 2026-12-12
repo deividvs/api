@@ -70,12 +70,21 @@ Criar no painel: **Edge Functions → Secrets** (https://supabase.com/dashboard/
 - **Ligado em 2026-12-12:** secret `HOTMART_HOTTOK` criado; webhook `TRACKING CAPI | Supabase` cadastrado na Hotmart (2.0.0, todos os produtos, 9 eventos de compra). Teste da Hotmart: 9/9 entregas processadas, 0 erros, nenhum `@` no inbox (o `product.support_email` também é removido, versão 3 da função). Registros de teste apagados.
 - Passos que foram seguidos para ligar: (1) criar o secret `HOTMART_HOTTOK` no painel; (2) cadastrar a URL acima na Hotmart (Ferramentas → Webhook, versão 2.0.0), sem mexer no webhook da `carimbo-hotmart`; (3) fazer uma compra real a partir da `tri.` e conferir `atribuicao='ok'`.
 
+## Fase 3: Meta Conversions API (Graph v27.0)
+
+- Doc lida em 2026-12-12. `POST https://graph.facebook.com/v27.0/{META_PIXEL_ID}/events?access_token=…`, corpo `{"data":[evento], "test_event_code"?}`.
+- `_shared/capi.ts`: monta o `Purchase` (event_id, event_time em segundos, em/ph/fn/ln/ct/st/zp/country já em hash, `external_id` = hash do e-mail, IP/UA/fbp/fbc sem hash, `value`/`currency`/`order_id`/`content_ids`). Com sessão da página: `action_source=website` + `event_source_url`; sem sessão: `system_generated`.
+- Envia só `approved`/`completed`; `pending`/`disputed` esperam; reembolso, chargeback, cancelada, expirada e vendas com mais de 7 dias viram `ignorado`. Erro: até 5 tentativas com espera de 1, 2, 4, 8, 16 min; depois `capi_status='erro'`.
+- O `hotmart-webhook` tenta enviar logo depois de gravar a venda (sem atrasar a resposta). `send-capi` (exige a chave do projeto) reprocessa pendentes; ainda não há agendador (pg_cron não está instalado).
+- Sem `META_PIXEL_ID` e `META_CAPI_TOKEN`, nada é enviado (as vendas ficam `pendente`).
+- **Risco de dedup (decisão do usuário: manter Pixel da Hotmart + CAPI):** pela doc, o dedup alternativo só funciona com o mesmo `fbp`/`external_id` nos dois eventos e o do navegador chegando primeiro. O Pixel da Hotmart roda em `pay.hotmart.com`, com outro cookie `_fbp`, então a Meta provavelmente vai contar a compra duas vezes. Conferir no Gerenciador de Eventos depois do teste.
+
 ## Fases
 
 0. Fundação (schema, RLS, secrets) ✅
 1. Captura na página ✅ (`snippet/tracking.js` + edge function `track-session`)
 2. Receiver do webhook ✅ (`hotmart-webhook` ligado na Hotmart em 2026-12-12; falta só a compra real para confirmar o `src`)
-3. Hash + Meta CAPI com dedup
+3. Hash + Meta CAPI ✅ código no ar (`send-capi` + envio imediato no webhook); falta criar os secrets da Meta e validar no Gerenciador de Eventos
 4. GA4 Measurement Protocol
 5. Painel
 6. Validador
