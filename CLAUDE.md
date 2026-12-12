@@ -1,0 +1,121 @@
+# CLAUDE.md: tracking-capi
+
+Tracking server-side com deduplicação: Meta Conversions API + GA4 Measurement Protocol, com o mesmo `event_id` do Pixel do navegador e Advanced Matching (SHA-256). Objetivo: EMQ alto e nenhuma venda sem origem.
+
+## Regras de trabalho (inegociáveis)
+
+- **Trabalhar em fases.** No início de cada fase, mostrar o plano (arquivos que vai tocar e o que cada um faz). **Não escrever código antes da aprovação.**
+- **Commit no fim de cada fase**, com mensagem clara. Se quebrar, volta uma fase.
+- **Antes de qualquer integração, ler a documentação oficial atual** e informar a versão da API. Não confiar na memória para payload, nomes de campo ou versão de endpoint (Meta CAPI, GA4 MP, webhooks Hotmart/hottok, Supabase Edge Functions/RLS/secrets).
+- **Segurança desde a fase 0:**
+  - RLS ligado em toda tabela.
+  - Service role e tokens só no servidor (Supabase secrets), nunca no código nem no front.
+  - Validar e normalizar tudo que vem de fora.
+  - Nunca logar PII em texto puro, só o hash.
+- Falar em português e explicar cada decisão técnica em uma linha.
+- Projeto em `~/dev` (fora do iCloud).
+
+## Stack
+
+- **Hub:** Supabase **CENTRAL** (`kcpbemdzalwzvdjgpjlg`, us-east-1), schema `tracking`.
+- **Checkout:** Hotmart (hottok). Parsers isolados por plataforma em `supabase/functions/_shared/parsers/`, para depois entrar Kiwify, Eduzz e Shopify.
+- **Painel:** cruzar com o pipeline diário já existente (Hotmart + Meta Ads), sem duplicar.
+- **Ferramentas locais:** Supabase CLI e deno não estão instalados. Migrations são aplicadas pelo conector MCP do Supabase e o SQL fica versionado em `supabase/migrations/`.
+
+## Arquitetura (aprovada)
+
+1. A página gera o `event_id` (UUID v4), dispara o Pixel com `eventID` e faz POST de uma sessão na edge function `track-session`. A sessão leva fbp, fbc, `_ga`, UTMs, IP e UA.
+2. O link do checkout leva **só o `event_id`** em `src`/`xcod`. Não usar o SCK da Hotmart, que é estático.
+3. O webhook da Hotmart grava em `webhook_inbox` (idempotente) e faz join com `sessions` pelo `event_id`.
+4. O resultado vai para `tracking_events`, que é a base dos envios para CAPI e GA4.
+
+Motivo: o webhook não traz IP nem UA do comprador, e o `src` não comporta fbp, fbc, `_ga` e UTMs.
+
+## Tabelas (schema `tracking`)
+
+Todas têm RLS ligado e 0 policies. `anon` e `authenticated` não têm acesso; só `service_role`.
+
+- **`sessions`**
+  - Chave: `event_id` (PK).
+  - Sinais do navegador: fbp, fbc, ga_client_id, IP, UA.
+  - Página: page_url, referrer.
+  - UTMs crus.
+- **`webhook_inbox`**
+  - `UNIQUE(platform, delivery_id)`.
+  - Guarda só o payload redigido, sem PII.
+- **`tracking_events`**
+  - Uma linha por venda: `UNIQUE(platform, transaction_id)`.
+  - Hashes: `em`, `ph`, `fn`, `ln`, `ct`, `st`, `zp`, `country`.
+  - Status de envio: `capi_status` e `ga4_status` (pendente / enviado / erro / ignorado).
+  - `dedup_ok`.
+  - `atribuicao`: `ok`, `sem_src` ou `src_sem_sessao`.
+
+## Regras de dados
+
+- **Normalizar antes do hash:**
+  - Geral: lowercase e trim.
+  - Telefone: só dígitos, em E.164 (sem 0 à esquerda, com 55 quando faltar).
+  - fn/ln: sem pontuação.
+- **Não fazer hash** de fbp, fbc, IP e UA.
+- **`utm_content` sempre gravado cru.** A quebra em campaign/adset/ad é derivada best-effort, nunca fonte de verdade.
+- **Padrão de UTM:**
+  `utm_source={{site_source_name}}&utm_medium=paidsocial&utm_campaign={{campaign.name}}&utm_content={{adset.name}}_{{ad.name}}&utm_term={{placement}}`
+
+## APIs (confirmadas na doc em 2026-12-11)
+
+- **Meta CAPI**
+  - Graph **v27.0**, configurável pelo secret `META_GRAPH_VERSION`.
+  - Endpoint: `POST https://graph.facebook.com/{ver}/{PIXEL_ID}/events`.
+  - Até 1000 eventos por request. Um `event_time` com mais de 7 dias falha o request inteiro.
+  - Dedup: mesmo `event_id` + `event_name` em até 48h.
+- **GA4 MP**
+  - Endpoint: `POST https://www.google-analytics.com/mp/collect?measurement_id=&api_secret=`.
+  - Backdate de até 72h. Até 25 eventos por request.
+  - `purchase` exige transaction_id, value, currency e items.
+  - Não reenviar o mesmo request.
+- **Hotmart**
+  - Webhook 2.0.0. O hottok vem no header `x-hotmart-hottok` ou no `body.hottok` e é comparado em tempo constante.
+  - A doc de desenvolvedor da Hotmart dá 403 para fetch automático.
+- **Supabase**
+  - Chaves novas: `sb_secret_` e `SUPABASE_SECRET_KEYS`.
+  - Functions com `verify_jwt=false` e autenticação no código.
+
+## Secrets (criar pelo painel)
+
+O conector MCP está com a gravação de secrets pausada pelo Supabase. Criar em:
+https://supabase.com/dashboard/project/kcpbemdzalwzvdjgpjlg/functions/secrets
+
+| Secret | Valor |
+|---|---|
+| `HOTMART_HOTTOK` | |
+| `META_PIXEL_ID` | |
+| `META_CAPI_TOKEN` | |
+| `META_GRAPH_VERSION` | `v27.0` |
+| `META_TEST_EVENT_CODE` | |
+| `GA4_MEASUREMENT_ID` | |
+| `GA4_API_SECRET` | |
+| `TRACKING_ALLOWED_ORIGINS` | |
+
+Usar `PENDENTE` nas chaves que ainda não existirem.
+
+## Não mexer
+
+- Edge function `carimbo-hotmart` no CENTRAL: é de outro produto (Carimbo Inglês). Serve só de referência:
+  - padrão do hottok;
+  - `normalizarTelefone` e `telefoneDoComprador` em `_shared/whatsapp.ts`.
+- Problemas antigos do CENTRAL (144 tabelas sem RLS, funções SECURITY DEFINER expostas etc.) não fazem parte deste projeto.
+
+## Status das fases
+
+- [x] **0. Fundação:** schema, RLS e README. Commit `14f6aeb`. Pendente: confirmar os secrets no painel.
+- [ ] 1. Snippet de captura na página + edge function `track-session`.
+- [ ] 2. Receptor de webhook idempotente (ainda sem envio).
+- [ ] 3. Hashing + Meta CAPI com dedup.
+- [ ] 4. GA4 MP.
+- [ ] 5. Painel.
+- [ ] 6. Validador + modo "SOS quebrou", que diz onde o evento parou.
+
+## Riscos em aberto
+
+1. **`src`/`xcod` no webhook da Hotmart não confirmado.** Os payloads guardados (eventos de teste) não trazem `data.purchase.origin`. Validar na Fase 2 com uma compra real usando `?src=<uuid>`, **antes da Fase 3**.
+2. **Tabela-fonte do pipeline diário não definida.** `dashboard.sales` e `facebook_dashboard.hot_vendas` estão vazias no CENTRAL. Os dados devem estar nos projetos `facebook_dashboard` (`skiaacfaotarkxtsltag`) ou `Dashboard` (`iagtckuhdltywdtftkjo`). Necessário na Fase 5.

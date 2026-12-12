@@ -1,0 +1,5 @@
+# Configuração por função (doc: supabase.com/docs/guides/functions/function-configuration).
+# track-session é chamada pelo navegador do visitante, sem login: não dá para exigir JWT.
+# A proteção é feita no código: allowlist de origem (CORS), validação de payload e limite de tamanho.
+[functions.track-session]
+verify_jwt = false

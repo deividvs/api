@@ -32,7 +32,7 @@ Regras de dados:
 
 | Integração | Versão |
 |---|---|
-| Meta Conversions API | Graph **v26.0**, configurável em `META_GRAPH_VERSION` |
+| Meta Conversions API | Graph **v27.0**, configurável em `META_GRAPH_VERSION` |
 | GA4 Measurement Protocol | `https://www.google-analytics.com/mp/collect` |
 | Hotmart | Webhook **2.0.0** (hottok no header `x-hotmart-hottok` ou no campo `hottok` do corpo) |
 | Supabase | Chaves novas (`SUPABASE_SECRET_KEYS`), funções com `verify_jwt=false` e autenticação no código |
@@ -46,7 +46,7 @@ Criar no painel: **Edge Functions → Secrets** (https://supabase.com/dashboard/
 | `HOTMART_HOTTOK` | Validar o webhook | 2 |
 | `META_PIXEL_ID` | Endpoint `/{pixel_id}/events` | 3 |
 | `META_CAPI_TOKEN` | Token de acesso da CAPI | 3 |
-| `META_GRAPH_VERSION` | `v26.0` | 3 |
+| `META_GRAPH_VERSION` | `v27.0` | 3 |
 | `META_TEST_EVENT_CODE` | Só durante o teste (apagar em produção) | 3 |
 | `GA4_MEASUREMENT_ID` | `G-XXXXXXX` | 4 |
 | `GA4_API_SECRET` | Secret do Measurement Protocol | 4 |
@@ -57,11 +57,14 @@ Criar no painel: **Edge Functions → Secrets** (https://supabase.com/dashboard/
 ## Pendências conhecidas
 
 - **`src` no webhook ainda não confirmado.** Os payloads de teste da Hotmart guardados em `carimbo.eventos` não trazem `data.purchase.origin`. Validar com uma compra real usando `?src=<uuid>` antes da Fase 3.
+- **Dedup do Purchase (decidir antes da Fase 3).** A Meta só deduplica quando `event_name` **e** `event_id` batem (janela de 48 h). O snippet dispara `InitiateCheckout` com o `event_id` no clique; o `Purchase` acontece no checkout da Hotmart, cujo Pixel usa outro ID. Opções: (a) CAPI envia `Purchase` e o Pixel de compra da Hotmart é desligado; (b) manter os dois e aceitar o dedup pelo método alternativo (fbp + event_name).
+- **IP do visitante** vem do primeiro valor de `x-forwarded-for` na Edge Function; a doc do Supabase não descreve esse header. Conferir em produção que não é o IP do proxy.
+- **Deploy da `track-session`** ainda não feito: falta o secret `TRACKING_ALLOWED_ORIGINS`.
 
 ## Fases
 
 0. Fundação (schema, RLS, secrets) ✅
-1. Captura na página
+1. Captura na página ✅ (`snippet/tracking.js` + edge function `track-session`)
 2. Receiver do webhook
 3. Hash + Meta CAPI com dedup
 4. GA4 Measurement Protocol
