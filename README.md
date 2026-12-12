@@ -59,7 +59,7 @@ Criar no painel: **Edge Functions → Secrets** (https://supabase.com/dashboard/
 - **`src` no webhook ainda não confirmado.** Os payloads de teste da Hotmart guardados em `carimbo.eventos` não trazem `data.purchase.origin`. Validar com uma compra real usando `?src=<uuid>` antes da Fase 3.
 - **Dedup do Purchase (decidir antes da Fase 3).** A Meta só deduplica quando `event_name` **e** `event_id` batem (janela de 48 h). O snippet dispara `InitiateCheckout` com o `event_id` no clique; o `Purchase` acontece no checkout da Hotmart, cujo Pixel usa outro ID. Opções: (a) CAPI envia `Purchase` e o Pixel de compra da Hotmart é desligado; (b) manter os dois e aceitar o dedup pelo método alternativo (fbp + event_name).
 - **IP do visitante** vem do primeiro valor de `x-forwarded-for` na Edge Function; a doc do Supabase não descreve esse header. Conferir em produção que não é o IP do proxy.
-- **Deploy da `track-session`** ainda não feito: falta o secret `TRACKING_ALLOWED_ORIGINS`.
+- **`track-session` publicada** na CENTRAL em 2026-12-12 (versão 1, `verify_jwt=false`), mas responde 403 para tudo até o secret `TRACKING_ALLOWED_ORIGINS` = `https://victordarido.com.br,https://www.victordarido.com.br` ser criado no painel.
 
 ## Fases
 
