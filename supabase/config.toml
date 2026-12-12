@@ -3,3 +3,8 @@
 # A proteção é feita no código: allowlist de origem (CORS), validação de payload e limite de tamanho.
 [functions.track-session]
 verify_jwt = false
+
+# Webhook da Hotmart: chamado pelos servidores da Hotmart, sem JWT do Supabase.
+# A autenticação é o hottok (secret HOTMART_HOTTOK), conferido no código.
+[functions.hotmart-webhook]
+verify_jwt = false

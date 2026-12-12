@@ -61,11 +61,19 @@ Criar no painel: **Edge Functions → Secrets** (https://supabase.com/dashboard/
 - **IP do visitante** vem do primeiro valor de `x-forwarded-for` na Edge Function; a doc do Supabase não descreve esse header. Conferir em produção que não é o IP do proxy.
 - **`track-session` no ar** na CENTRAL desde 2026-12-12 (versão 1, `verify_jwt=false`). Secret `TRACKING_ALLOWED_ORIGINS` = `https://victordarido.com.br,https://www.victordarido.com.br,https://lp.victordarido.com.br,https://tri.victordarido.com.br` (o tráfego entra por `lp.` e `tri.`). Teste de ponta a ponta ok (204, linha gravada com IP/UA; registro de teste apagado). Tag GTM `tracking-capi - captura sessao (Fase 1)` + acionador `tracking-capi - lp e tri (DOM pronto)` (Page Hostname RegEx `^(lp|tri)\.victordarido\.com\.br$`) criados e **publicados** em 2026-12-12 no GTM-P83M3DV (versão 41 do container, aprovada pelo usuário). Conferido ao vivo: snippet carrega em `tri.` (9 links de checkout com `src`) e em `lp.` (página sem links da Hotmart). Testado no modo de visualização na `tri.`: links da Hotmart e `hotm.art` recebem `src`, sessão grava com fbp/IP/UA. UTMify só existe no site principal (sem conflito em lp./tri.). Pendente: confirmar se o `hotm.art` repassa o `src` (Fase 2, compra real).
 
+## Fase 2: webhook da Hotmart
+
+- Edge function `hotmart-webhook` no ar na CENTRAL desde 2026-12-12 (versão 1, `verify_jwt=false`). URL: `https://kcpbemdzalwzvdjgpjlg.supabase.co/functions/v1/hotmart-webhook`.
+- Enquanto o secret `HOTMART_HOTTOK` não existir, responde `500 nao_configurado` (de propósito: a Hotmart reenvia depois).
+- Fluxo: valida o `hottok` (header `x-hotmart-hottok` ou corpo, comparação em tempo constante) → grava em `webhook_inbox` sem PII (`_shared/redact.ts`), idempotente por `delivery_id` → evento de compra vira uma linha por transação em `tracking_events`, com hash SHA-256 da PII (`_shared/hash.ts`) e atribuição pelo `src` (`ok`, `sem_src`, `src_sem_sessao`). `capi_status`/`ga4_status` ficam pendentes (Fases 3 e 4).
+- Status só avança (pending → approved → completed → disputed → refunded → chargeback); o `event_id` não muda depois de gravado.
+- Para ligar: (1) criar o secret `HOTMART_HOTTOK` no painel; (2) cadastrar a URL acima na Hotmart (Ferramentas → Webhook, versão 2.0.0), sem mexer no webhook da `carimbo-hotmart`; (3) fazer uma compra real a partir da `tri.` e conferir `atribuicao='ok'`.
+
 ## Fases
 
 0. Fundação (schema, RLS, secrets) ✅
 1. Captura na página ✅ (`snippet/tracking.js` + edge function `track-session`)
-2. Receiver do webhook
+2. Receiver do webhook ✅ código + no ar (`hotmart-webhook`); falta o secret `HOTMART_HOTTOK` e cadastrar a URL na Hotmart
 3. Hash + Meta CAPI com dedup
 4. GA4 Measurement Protocol
 5. Painel
