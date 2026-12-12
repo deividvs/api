@@ -76,7 +76,7 @@ Criar no painel: **Edge Functions → Secrets** (https://supabase.com/dashboard/
 - `_shared/capi.ts`: monta o `Purchase` (event_id, event_time em segundos, em/ph/fn/ln/ct/st/zp/country já em hash, `external_id` = hash do e-mail, IP/UA/fbp/fbc sem hash, `value`/`currency`/`order_id`/`content_ids`). Com sessão da página: `action_source=website` + `event_source_url`; sem sessão: `system_generated`.
 - Envia só `approved`/`completed`; `pending`/`disputed` esperam; reembolso, chargeback, cancelada, expirada e vendas com mais de 7 dias viram `ignorado`. Erro: até 5 tentativas com espera de 1, 2, 4, 8, 16 min; depois `capi_status='erro'`.
 - O `hotmart-webhook` tenta enviar logo depois de gravar a venda (sem atrasar a resposta). `send-capi` (exige a chave do projeto) reprocessa pendentes; agendada a cada minuto pelo pg_cron (job `tracking-send-capi`, desde 2026-12-12; desligar com `select cron.unschedule('tracking-send-capi')`).
-- Sem `META_PIXEL_ID` e `META_CAPI_TOKEN`, nada é enviado (as vendas ficam `pendente`).
+- Sem `META_PIXEL_ID` e `META_CAPI_TOKEN`, nada é enviado (as vendas ficam `pendente`). Em 2026-12-12: `META_PIXEL_ID` = pixel **pxRecria** (o que carrega na `tri.`) e `META_TEST_EVENT_CODE` criados; falta o `META_CAPI_TOKEN` (gerado pelo usuário em Gerenciador de Eventos → pxRecria → Configurações → API de Conversões).
 - **Risco de dedup (decisão do usuário: manter Pixel da Hotmart + CAPI):** pela doc, o dedup alternativo só funciona com o mesmo `fbp`/`external_id` nos dois eventos e o do navegador chegando primeiro. O Pixel da Hotmart roda em `pay.hotmart.com`, com outro cookie `_fbp`, então a Meta provavelmente vai contar a compra duas vezes. Conferir no Gerenciador de Eventos depois do teste.
 
 ## Fases
