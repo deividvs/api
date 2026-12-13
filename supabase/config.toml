@@ -12,3 +12,7 @@ verify_jwt = false
 # Reenvio para a Meta CAPI: só com a chave do projeto (agendador/painel), nunca pelo navegador.
 [functions.send-capi]
 verify_jwt = true
+
+# Reenvio para o GA4 (Fase 4): só com a chave do projeto (agendador/painel), nunca pelo navegador.
+[functions.send-ga4]
+verify_jwt = true

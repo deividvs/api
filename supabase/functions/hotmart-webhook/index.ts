@@ -10,6 +10,7 @@ import { parseSck, readDelivery, readHottok, readSale, splitName, splitUtmConten
 import * as h from "../_shared/hash.ts";
 import { isUuidV4 } from "../_shared/validate.ts";
 import { processarPendentes } from "../_shared/capi.ts";
+import { processarPendentesGa4 } from "../_shared/ga4.ts";
 
 // Disponível no runtime das Edge Functions: mantém a tarefa viva depois da resposta.
 declare const EdgeRuntime: { waitUntil(p: Promise<unknown>): void } | undefined;
@@ -83,7 +84,9 @@ Deno.serve(async (req) => {
 
   // 3) Fase 3: tenta enviar já para a Meta, sem atrasar a resposta à Hotmart. Falha fica pendente para o send-capi.
   const envio = processarPendentes(sql, 5).catch((e) => console.error("capi:", (e as Error).message));
-  if (typeof EdgeRuntime !== "undefined") EdgeRuntime.waitUntil(envio);
+  // Fase 4: o mesmo para o GA4.
+  const envioGa4 = processarPendentesGa4(sql, 5, h.sha256Hex).catch((e) => console.error("ga4:", (e as Error).message));
+  if (typeof EdgeRuntime !== "undefined") EdgeRuntime.waitUntil(Promise.all([envio, envioGa4]));
 
   return json(200, { ok: true });
 });
@@ -125,6 +128,8 @@ async function gravarVenda(sql: any, sale: NonNullable<ReturnType<typeof readSal
     client_ip: sess?.client_ip ?? null,
     client_ua: sess?.client_ua ?? null,
     ga_client_id: sess?.ga_client_id ?? null,
+    ga_session_id: sess?.ga_session_id ?? null,
+    product_name: sale.productName,
     event_source_url: sess?.page_url ?? null,
     utm_source: sess?.utm_source ?? null,
     utm_medium: sess?.utm_medium ?? null,
@@ -171,6 +176,7 @@ async function gravarVenda(sql: any, sale: NonNullable<ReturnType<typeof readSal
       meta_campaign_id = coalesce(tracking.tracking_events.meta_campaign_id, excluded.meta_campaign_id),
       meta_adset_id    = coalesce(tracking.tracking_events.meta_adset_id, excluded.meta_adset_id),
       meta_ad_id       = coalesce(tracking.tracking_events.meta_ad_id, excluded.meta_ad_id),
-      meta_placement   = coalesce(tracking.tracking_events.meta_placement, excluded.meta_placement)
+      meta_placement   = coalesce(tracking.tracking_events.meta_placement, excluded.meta_placement),
+      product_name     = coalesce(tracking.tracking_events.product_name, excluded.product_name)
   `;
 }

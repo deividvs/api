@@ -7,7 +7,7 @@
  * 3. Troca o ?src= da própria URL da página pelo event_id (history.replaceState, sem recarregar).
  *    Assim botões que repassam os parâmetros da página (player vturb, GreatPages, launcher da
  *    Hotmart) levam o nosso event_id ao checkout. O ID da campanha continua no ?sck= do anúncio.
- * 4. Envia a sessão (fbp, fbc, client_id do GA4, UTMs, URL) para a edge function track-session
+ * 4. Envia a sessão (fbp, fbc, client_id e session_id do GA4, UTMs, URL) para a edge function track-session
  *    logo depois do carregamento (o botão de compra pode não ser um link que dê para ouvir).
  *    IP e user-agent são lidos pelo servidor, não por aqui.
  * 5. No clique num link de checkout: dispara o Pixel com { eventID: event_id }.
@@ -92,16 +92,35 @@
     return null;
   }
 
-  // ---------- client_id do GA4: gtag('get') (doc oficial); cookie _ga como reserva ----------
+  // ---------- client_id e session_id do GA4: gtag('get') (doc oficial); cookies como reserva ----------
   var gaClientId = null;
+  var gaSessionId = null;
   function gaFromCookie() {
     var c = cookie("_ga"); // formato usual GA1.1.<número>.<timestamp> (não documentado oficialmente)
     var m = c && c.match(/^GA\d\.\d+\.(\d+\.\d+)$/);
     return m ? m[1] : null;
   }
+  /**
+   * session_id pelo cookie _ga_<ID sem "G-"> (não documentado oficialmente; só reserva).
+   * Formatos vistos: "GS1.1.<session_id>.<n>..." e "GS2.1.s<session_id>$o<n>$...".
+   * Sem GA_ID configurado, só usa o cookie se houver exatamente um _ga_<ID>.
+   */
+  function gaSessionFromCookie() {
+    var name = null;
+    if (GA_ID) name = "_ga_" + GA_ID.replace(/^G-/, "");
+    else {
+      var found = document.cookie.match(/(?:^|; )(_ga_[A-Z0-9]+)=/g) || [];
+      if (found.length === 1) name = found[0].replace(/^(?:; )?/, "").replace(/=$/, "");
+    }
+    var c = name && cookie(name);
+    if (!c) return null;
+    var m = c.match(/^GS1\.\d+\.(\d+)\./) || c.match(/^GS2\.\d+\.s(\d+)/);
+    return m ? m[1] : null;
+  }
   function loadGaClientId() {
     if (GA_ID && typeof window.gtag === "function") {
       try { window.gtag("get", GA_ID, "client_id", function (id) { if (id) gaClientId = String(id); }); } catch (e) {}
+      try { window.gtag("get", GA_ID, "session_id", function (id) { if (id) gaSessionId = String(id); }); } catch (e) {}
     }
   }
 
@@ -153,6 +172,7 @@
       fbp: cookie("_fbp"),
       fbc: fbc(),
       ga_client_id: gaClientId || gaFromCookie(),
+      ga_session_id: gaSessionId || gaSessionFromCookie(),
       utm_source: u.utm_source || null,
       utm_medium: u.utm_medium || null,
       utm_campaign: u.utm_campaign || null,

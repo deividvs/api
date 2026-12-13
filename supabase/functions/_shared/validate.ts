@@ -48,6 +48,8 @@ export function httpUrl(v: unknown, max = 2048): string | null {
 export const fbp = (v: unknown) => match(v, FBP, 255);
 export const fbc = (v: unknown) => match(v, FBC, 512);
 export const gaClientId = (v: unknown) => match(v, GA_CLIENT_ID, 128);
+/** session_id do GA4: número positivo (doc do Measurement Protocol: ^\d+$). */
+export const gaSessionId = (v: unknown) => match(v, /^[1-9]\d{0,19}$/, 20);
 export const eventName = (v: unknown) => match(v, EVENT_NAME, 64);
 
 /** Primeiro IP do x-forwarded-for (o do visitante). Só aceita IPv4/IPv6 bem formado. */

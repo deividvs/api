@@ -45,6 +45,7 @@ Deno.serve(async (req) => {
     fbp: v.fbp(body.fbp),
     fbc: v.fbc(body.fbc),
     ga_client_id: v.gaClientId(body.ga_client_id),
+    ga_session_id: v.gaSessionId(body.ga_session_id),
     client_ip: v.clientIp(req),
     client_ua: v.text(req.headers.get("user-agent"), 1024),
     utm_source: v.text(body.utm_source, 500),
@@ -62,6 +63,7 @@ Deno.serve(async (req) => {
         fbp          = coalesce(tracking.sessions.fbp, excluded.fbp),
         fbc          = coalesce(tracking.sessions.fbc, excluded.fbc),
         ga_client_id = coalesce(tracking.sessions.ga_client_id, excluded.ga_client_id),
+        ga_session_id = coalesce(tracking.sessions.ga_session_id, excluded.ga_session_id),
         client_ip    = coalesce(tracking.sessions.client_ip, excluded.client_ip),
         client_ua    = coalesce(tracking.sessions.client_ua, excluded.client_ua)
     `;

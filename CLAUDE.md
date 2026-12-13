@@ -112,7 +112,12 @@ Usar `PENDENTE` nas chaves que ainda não existirem.
 - [x] 2. Receptor de webhook idempotente (ainda sem envio).
 - [x] 3. Hashing + Meta CAPI com dedup. Em produção desde 2026-12-13 (código de teste apagado).
 - [x] 3b. Captura das vendas sem sessão (2026-12-13): `src` na URL da página, sessão no load, `sistema.` no GTM, IDs da Meta do `sck`.
-- [ ] 4. GA4 MP.
+- [x] 4. GA4 MP (código no ar em 2026-12-13; envia só depois que os secrets `GA4_MEASUREMENT_ID` e `GA4_API_SECRET` forem criados).
+  - Propriedade: `G-LHH17LDG52` (a tag do Google ativa no GTM). Snippet captura `session_id` (gtag ou cookie `_ga_LHH17LDG52`), versão 43 do GTM.
+  - `send-ga4` (verify_jwt) + pg_cron `tracking-send-ga4` a cada minuto; o webhook também tenta na hora.
+  - Venda sem sessão: `client_id` derivado do hash do e-mail (decisão do usuário). Mais de 72 h: ignorada (limite do GA4).
+  - Status diferente de 2xx não é reenviado (a doc pede); validação pela rota de debug: `POST send-ga4 {"validar": true}`.
+  - `product_name` só existe a partir de 13/12: o `name` do produto é apagado do inbox pelo redact, então não dá para preencher as antigas.
 - [ ] 5. Painel.
 - [ ] 6. Validador + modo "SOS quebrou", que diz onde o evento parou.
 

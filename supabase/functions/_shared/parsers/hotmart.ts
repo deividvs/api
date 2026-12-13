@@ -30,6 +30,7 @@ export interface Sale {
   transactionId: string;
   status: SaleStatus;
   productId: string | null;
+  productName: string | null;
   value: number | null;
   currency: string | null;
   occurredAt: Date;
@@ -91,6 +92,7 @@ export function readSale(payload: unknown): Sale | null {
     transactionId: transactionId.slice(0, 255),
     status,
     productId: s(obj(data.product).id),
+    productName: s(obj(data.product).name)?.slice(0, 100) ?? null,
     value,
     currency: cur && /^[A-Z]{3}$/.test(cur) ? cur : null,
     occurredAt: msToDate(purchase.approved_date) ?? msToDate(purchase.order_date) ??
