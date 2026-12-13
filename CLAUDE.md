@@ -95,6 +95,8 @@ https://supabase.com/dashboard/project/kcpbemdzalwzvdjgpjlg/functions/secrets
 | `GA4_MEASUREMENT_ID` | |
 | `GA4_API_SECRET` | |
 | `TRACKING_ALLOWED_ORIGINS` | |
+| `META_AD_ACCOUNT_IDS` | `493467099297778,8571584806199942` (criado em 2026-12-13) |
+| `META_ADS_TOKEN` | token com `ads_read` nas duas contas (o `META_CAPI_TOKEN` não tem) |
 
 Usar `PENDENTE` nas chaves que ainda não existirem.
 
@@ -118,10 +120,14 @@ Usar `PENDENTE` nas chaves que ainda não existirem.
   - Venda sem sessão: `client_id` derivado do hash do e-mail (decisão do usuário). Mais de 72 h: ignorada (limite do GA4).
   - Status diferente de 2xx não é reenviado (a doc pede); validação pela rota de debug: `POST send-ga4 {"validar": true}`.
   - `product_name` só existe a partir de 13/12: o `name` do produto é apagado do inbox pelo redact, então não dá para preencher as antigas.
-- [ ] 5. Painel.
+- [ ] 5. Painel (em andamento, 2026-12-13):
+  - [x] Banco: `tracking.meta_ad_spend`, `tracking.painel_acesso`, view `tracking.painel_vendas` e funções `public.painel_*` (só `authenticated` com e-mail liberado). Testado: anon e e-mail fora da lista dão 42501.
+  - [x] Função `meta-insights-sync` (Marketing API v27.0, `level=ad`, `time_increment=1`). No ar; falta o `META_ADS_TOKEN`.
+  - [ ] Agendar o sync (de hora em hora 3 dias + diário 28 dias; SQL comentado no fim da migração).
+  - [ ] App `~/dev/painel-atribuicao` (Next 16, cópia do `claude_code/dashboard`), lendo só as funções `painel_*`.
 - [ ] 6. Validador + modo "SOS quebrou", que diz onde o evento parou.
 
 ## Riscos em aberto
 
 1. ~~`src` no webhook não confirmado~~: confirmado em 2026-12-12 com vendas reais (`data.purchase.origin.src` e `.sck`).
-2. **Tabela-fonte do pipeline diário não definida.** `dashboard.sales` e `facebook_dashboard.hot_vendas` estão vazias no CENTRAL. Os dados devem estar nos projetos `facebook_dashboard` (`skiaacfaotarkxtsltag`) ou `Dashboard` (`iagtckuhdltywdtftkjo`). Necessário na Fase 5.
+2. ~~Tabela-fonte do pipeline diário~~: resolvido na Fase 5. O pipeline antigo está parado (`hot_vendas` desde 2026-05, `meta_ad_spend_insights` desde 2026-09); o painel usa as vendas do próprio tracking e o gasto da `meta-insights-sync`. Nota antiga: `dashboard.sales` e `facebook_dashboard.hot_vendas` estão vazias no CENTRAL. Os dados devem estar nos projetos `facebook_dashboard` (`skiaacfaotarkxtsltag`) ou `Dashboard` (`iagtckuhdltywdtftkjo`). Necessário na Fase 5.

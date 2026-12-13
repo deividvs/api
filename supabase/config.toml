@@ -16,3 +16,7 @@ verify_jwt = true
 # Reenvio para o GA4 (Fase 4): só com a chave do projeto (agendador/painel), nunca pelo navegador.
 [functions.send-ga4]
 verify_jwt = true
+
+# Gasto da Meta por anúncio (Fase 5): só agendador/chave do projeto.
+[functions.meta-insights-sync]
+verify_jwt = true
