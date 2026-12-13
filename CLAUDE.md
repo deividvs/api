@@ -122,7 +122,7 @@ Usar `PENDENTE` nas chaves que ainda não existirem.
   - `product_name` só existe a partir de 13/12: o `name` do produto é apagado do inbox pelo redact, então não dá para preencher as antigas.
 - [ ] 5. Painel (em andamento, 2026-12-13):
   - [x] Banco: `tracking.meta_ad_spend`, `tracking.painel_acesso`, view `tracking.painel_vendas` e funções `public.painel_*` (só `authenticated` com e-mail liberado). Testado: anon e e-mail fora da lista dão 42501.
-  - [x] Função `meta-insights-sync` (Marketing API v27.0, `level=ad`, `time_increment=1`). No ar com `META_ADS_TOKEN` (2026-12-13): 07 - CAMINHO ok (28 dias carregados); AGIO SGF ainda dá 403 (#200), falta o usuário do sistema ter acesso a ela.
+  - [x] Função `meta-insights-sync` (Marketing API v27.0, `level=ad`, `time_increment=1`). No ar com `META_ADS_TOKEN` (2026-12-13): 07 - CAMINHO ok (28 dias carregados); AGIO SGF (ca01, portfólio "Pecuária Lucrativa") compartilhada como parceira com o portfólio Victor Darido e atribuída ao usuário do sistema `app` (Ver desempenho) em 2026-12-13: ok.
   - [x] Sync agendado: `tracking-meta-gasto-hora` (:17, 3 dias) e `tracking-meta-gasto-dia` (06:20 BRT, 28 dias).
   - [ ] App `~/dev/painel-atribuicao` (Next 16, cópia do `claude_code/dashboard`), lendo só as funções `painel_*`.
 - [ ] 6. Validador + modo "SOS quebrou", que diz onde o evento parou.
