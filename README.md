@@ -79,12 +79,28 @@ Criar no painel: **Edge Functions → Secrets** (https://supabase.com/dashboard/
 - Sem `META_PIXEL_ID` e `META_CAPI_TOKEN`, nada é enviado (as vendas ficam `pendente`). Em 2026-12-12: `META_PIXEL_ID` = pixel **pxRecria** (o que carrega na `tri.`) e `META_TEST_EVENT_CODE` criados; `META_CAPI_TOKEN` criado pelo usuário às 05:30 UTC. Teste com venda fictícia (apagada depois): Meta respondeu HTTP 200, `events_received: 1`. Como o envio sem URL/UA sai como `system_generated`, o código de teste não casa com a sessão "Site" da aba Eventos de teste e o evento não aparece lá; a Meta trata como tráfego de teste. **Antes da produção, apagar `META_TEST_EVENT_CODE`.**
 - **Risco de dedup (decisão do usuário: manter Pixel da Hotmart + CAPI):** pela doc, o dedup alternativo só funciona com o mesmo `fbp`/`external_id` nos dois eventos e o do navegador chegando primeiro. O Pixel da Hotmart roda em `pay.hotmart.com`, com outro cookie `_fbp`, então a Meta provavelmente vai contar a compra duas vezes. Conferir no Gerenciador de Eventos depois do teste.
 
+## Captura das vendas sem sessão (2026-12-13)
+
+Diagnóstico: em 12/12, só 1 de 9 vendas tinha sessão. Os anúncios usam `src={{campaign.id}}&sck=fb|{{campaign.id}}|{{adset.id}}|{{ad.id}}|{{placement}}` e mandam para páginas onde o snippet não agia:
+- `sistema.victordarido.com.br` (SGF): fora do acionador do GTM e da allowlist.
+- `lp.victordarido.com.br` (TRI): sem links de checkout; a compra sai do pop-up do GreatPages (formulário com `gpc-link` para `pay.hotmart.com`), que copia os parâmetros da URL da página (`CamposUTM(true)` 200 ms depois do clique em `.link_popup`).
+
+Mudanças:
+- `snippet/tracking.js`: troca o `?src=` da própria URL pelo `event_id` (`history.replaceState`), para quem repassa parâmetros (pop-up do GreatPages, player) levar o nosso código; envia a sessão 1,5 s depois do `load` (e no `pagehide`), sem depender de clique. O Pixel `InitiateCheckout` continua só no clique em link de checkout.
+- GTM versão 42 (2026-12-13, aprovada pelo usuário): código novo na tag e acionador `^(lp|tri|sistema)\.victordarido\.com\.br$`.
+- Secret `TRACKING_ALLOWED_ORIGINS` + `https://sistema.victordarido.com.br`.
+- Webhook (versão 8): guarda o `sck` e separa `meta_campaign_id`, `meta_adset_id`, `meta_ad_id`, `meta_placement` (migração `20261213000000`). Vendas antigas preenchidas a partir do inbox.
+- Conferido ao vivo: `sistema.` (4 links de checkout com o nosso `src`, `sck` intacto, sessão com fbp/IP/UA) e `lp.` (URL com o nosso `src`; o GreatPages lê `src` novo e `sck` decodificado). Sessões de teste apagadas.
+- Efeito: o `src` que chega à Hotmart deixa de ser o ID da campanha; o ID continua no `sck`.
+- Custo: uma chamada à `track-session` por visualização de página nas três páginas (antes, só no clique).
+
 ## Fases
 
 0. Fundação (schema, RLS, secrets) ✅
 1. Captura na página ✅ (`snippet/tracking.js` + edge function `track-session`)
 2. Receiver do webhook ✅ (`hotmart-webhook` ligado na Hotmart em 2026-12-12; falta só a compra real para confirmar o `src`)
-3. Hash + Meta CAPI ✅ código no ar (`send-capi` + envio imediato no webhook); falta criar os secrets da Meta e validar no Gerenciador de Eventos
+3. Hash + Meta CAPI ✅ em produção (secrets criados; `META_TEST_EVENT_CODE` apagado em 2026-12-13 e as 9 vendas de 12/12 reenviadas como produção)
+3b. Captura das vendas sem sessão ✅ (2026-12-13, ver abaixo)
 4. GA4 Measurement Protocol
 5. Painel
 6. Validador

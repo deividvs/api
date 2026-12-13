@@ -108,14 +108,15 @@ Usar `PENDENTE` nas chaves que ainda não existirem.
 ## Status das fases
 
 - [x] **0. Fundação:** schema, RLS e README. Commit `14f6aeb`. Pendente: confirmar os secrets no painel.
-- [ ] 1. Snippet de captura na página + edge function `track-session`.
-- [ ] 2. Receptor de webhook idempotente (ainda sem envio).
-- [ ] 3. Hashing + Meta CAPI com dedup.
+- [x] 1. Snippet de captura na página + edge function `track-session`.
+- [x] 2. Receptor de webhook idempotente (ainda sem envio).
+- [x] 3. Hashing + Meta CAPI com dedup. Em produção desde 2026-12-13 (código de teste apagado).
+- [x] 3b. Captura das vendas sem sessão (2026-12-13): `src` na URL da página, sessão no load, `sistema.` no GTM, IDs da Meta do `sck`.
 - [ ] 4. GA4 MP.
 - [ ] 5. Painel.
 - [ ] 6. Validador + modo "SOS quebrou", que diz onde o evento parou.
 
 ## Riscos em aberto
 
-1. **`src`/`xcod` no webhook da Hotmart não confirmado.** Os payloads guardados (eventos de teste) não trazem `data.purchase.origin`. Validar na Fase 2 com uma compra real usando `?src=<uuid>`, **antes da Fase 3**.
+1. ~~`src` no webhook não confirmado~~: confirmado em 2026-12-12 com vendas reais (`data.purchase.origin.src` e `.sck`).
 2. **Tabela-fonte do pipeline diário não definida.** `dashboard.sales` e `facebook_dashboard.hot_vendas` estão vazias no CENTRAL. Os dados devem estar nos projetos `facebook_dashboard` (`skiaacfaotarkxtsltag`) ou `Dashboard` (`iagtckuhdltywdtftkjo`). Necessário na Fase 5.

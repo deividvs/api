@@ -1,6 +1,6 @@
 // deno test supabase/functions/_shared/  — dados 100% sintéticos (estrutura igual à do webhook 2.0.0).
 import { assert, assertEquals } from "jsr:@std/assert@1";
-import { readDelivery, readHottok, readSale, splitName, splitUtmContent } from "./parsers/hotmart.ts";
+import { parseSck, readDelivery, readHottok, readSale, splitName, splitUtmContent } from "./parsers/hotmart.ts";
 import { redact } from "./redact.ts";
 import * as h from "./hash.ts";
 
@@ -108,4 +108,24 @@ Deno.test("nome completo e utm_content", () => {
   assertEquals(splitUtmContent("conjunto1_anuncio2"), { adset: "conjunto1", ad: "anuncio2", ambiguo: false });
   assertEquals(splitUtmContent("conj_um_anuncio"), { adset: "conj_um", ad: "anuncio", ambiguo: true });
   assertEquals(splitUtmContent(null), { adset: null, ad: null, ambiguo: null });
+});
+
+Deno.test("sck: guarda o sck mesmo com src e separa os IDs da Meta", () => {
+  const sale = readSale(payload("PURCHASE_APPROVED", {
+    origin: { src: EVENT_ID, sck: "fb|120247990402900390|120248999129060390|120249790818740390|Instagram_Feed" },
+  }))!;
+  assertEquals(sale.srcRaw, EVENT_ID);
+  assertEquals(parseSck(sale.sckRaw), {
+    campaignId: "120247990402900390", adsetId: "120248999129060390",
+    adId: "120249790818740390", placement: "Instagram_Feed",
+  });
+});
+
+Deno.test("sck: formatos que não são da Meta viram null", () => {
+  const vazio = { campaignId: null, adsetId: null, adId: null, placement: null };
+  assertEquals(parseSck(null), vazio);
+  assertEquals(parseSck("ckt_cross_white"), vazio);
+  assertEquals(parseSck("v3_24321e7f-0daa-4344-a53d-db07f7a4cd2b_6ae519cacede0556eb8918bf_0"), vazio);
+  assertEquals(parseSck("fb|{{campaign.id}}|x|y|z"), vazio);
+  assertEquals(parseSck("fb|123456|abc|789012|<script>").placement, null);
 });

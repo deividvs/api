@@ -34,6 +34,7 @@ export interface Sale {
   currency: string | null;
   occurredAt: Date;
   srcRaw: string | null;
+  sckRaw: string | null;
   buyer: {
     email: unknown; firstName: unknown; lastName: unknown; fullName: unknown;
     phone: unknown; city: unknown; state: unknown; zip: unknown; country: unknown;
@@ -95,6 +96,7 @@ export function readSale(payload: unknown): Sale | null {
     occurredAt: msToDate(purchase.approved_date) ?? msToDate(purchase.order_date) ??
       msToDate(p.creation_date) ?? new Date(),
     srcRaw: (s(origin.src) ?? s(origin.xcod) ?? s(origin.sck))?.slice(0, 1024) ?? null,
+    sckRaw: s(origin.sck)?.slice(0, 1024) ?? null,
     buyer: {
       email: buyer.email,
       firstName: buyer.first_name,
@@ -122,4 +124,22 @@ export function splitUtmContent(v: string | null): { adset: string | null; ad: s
   const i = v.lastIndexOf("_");
   if (i <= 0 || i === v.length - 1) return { adset: null, ad: null, ambiguo: true };
   return { adset: v.slice(0, i), ad: v.slice(i + 1), ambiguo: v.indexOf("_") !== i };
+}
+
+/**
+ * sck dos anúncios da Meta: "fb|{{campaign.id}}|{{adset.id}}|{{ad.id}}|{{placement}}" (url_tags dos criativos).
+ * Devolve os IDs só se o formato bater (IDs numéricos); senão, tudo null.
+ */
+export function parseSck(v: string | null): {
+  campaignId: string | null; adsetId: string | null; adId: string | null; placement: string | null;
+} {
+  const vazio = { campaignId: null, adsetId: null, adId: null, placement: null };
+  if (!v) return vazio;
+  const p = v.split("|");
+  if (p[0] !== "fb" || p.length < 4) return vazio;
+  const id = (x: string | undefined) => (x && /^\d{5,25}$/.test(x) ? x : null);
+  const campaignId = id(p[1]);
+  if (!campaignId) return vazio;
+  const placement = p[4] && /^[A-Za-z0-9_ .-]{1,64}$/.test(p[4]) ? p[4] : null;
+  return { campaignId, adsetId: id(p[2]), adId: id(p[3]), placement };
 }

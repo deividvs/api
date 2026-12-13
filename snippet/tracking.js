@@ -4,9 +4,13 @@
  * O que faz:
  * 1. Gera um event_id (UUID v4) por visualização de página.
  * 2. Coloca o event_id no link do checkout (?src=<event_id>), que é o único dado que volta no webhook.
- * 3. No clique no checkout: dispara o Pixel com { eventID: event_id } e envia a sessão
- *    (fbp, fbc, client_id do GA4, UTMs, URL) para a edge function track-session.
+ * 3. Troca o ?src= da própria URL da página pelo event_id (history.replaceState, sem recarregar).
+ *    Assim botões que repassam os parâmetros da página (player vturb, GreatPages, launcher da
+ *    Hotmart) levam o nosso event_id ao checkout. O ID da campanha continua no ?sck= do anúncio.
+ * 4. Envia a sessão (fbp, fbc, client_id do GA4, UTMs, URL) para a edge function track-session
+ *    logo depois do carregamento (o botão de compra pode não ser um link que dê para ouvir).
  *    IP e user-agent são lidos pelo servidor, não por aqui.
+ * 5. No clique num link de checkout: dispara o Pixel com { eventID: event_id }.
  *
  * Configuração (atributos no <script> OU window.TRACKING_CAPI_CONFIG antes do script, útil no GTM):
  *   data-endpoint        URL da função: https://<ref>.supabase.co/functions/v1/track-session  (obrigatório)
@@ -103,7 +107,20 @@
 
   // ---------- event_id e links do checkout ----------
   var eventId = uuidv4();
-  var sent = false;
+  var sent = false;      // sessão enviada
+  var pixelSent = false; // InitiateCheckout disparado
+
+  /** Coloca ?src=<event_id> na URL da própria página (mantém os outros parâmetros e o #). */
+  function stampPageUrl() {
+    try {
+      if (!window.history || !history.replaceState) return;
+      var u = new URL(location.href);
+      if (u.searchParams.get(SRC_PARAM) === eventId) return;
+      u.searchParams.set(SRC_PARAM, eventId);
+      history.replaceState(history.state, "", u.toString());
+    } catch (e) {}
+  }
+  stampPageUrl(); // o mais cedo possível, antes de outros scripts lerem a URL no clique
 
   function isCheckout(url) {
     try {
@@ -144,14 +161,10 @@
     };
   }
 
-  /** Dispara o Pixel e envia a sessão uma única vez por event_id. */
-  function track() {
-    if (sent) return;
+  /** Envia a sessão uma única vez por event_id. */
+  function sendSession() {
+    if (sent || !ENDPOINT) return;
     sent = true;
-    if (typeof window.fbq === "function") {
-      try { window.fbq("track", PIXEL_EVENT, {}, { eventID: eventId }); } catch (e) {}
-    }
-    if (!ENDPOINT) return;
     // text/plain = requisição "simples" (sem preflight); keepalive garante o envio mesmo saindo da página.
     var body = JSON.stringify(payload());
     try {
@@ -162,6 +175,17 @@
     } catch (e) {
       if (navigator.sendBeacon) navigator.sendBeacon(ENDPOINT, new Blob([body], { type: "text/plain" }));
     }
+  }
+
+  /** Clique no checkout: Pixel uma vez por event_id e garante que a sessão foi enviada. */
+  function track() {
+    if (!pixelSent) {
+      pixelSent = true;
+      if (typeof window.fbq === "function") {
+        try { window.fbq("track", PIXEL_EVENT, {}, { eventID: eventId }); } catch (e) {}
+      }
+    }
+    sendSession();
   }
 
   // Clique (esquerdo, do meio ou "abrir em nova aba") em qualquer link de checkout.
@@ -176,6 +200,7 @@
   document.addEventListener("contextmenu", onClick, true);
 
   function init() {
+    stampPageUrl(); // de novo: algum script pode ter reescrito a URL
     decorateLinks();
     loadGaClientId();
     // Links que aparecem depois (popups, conteúdo carregado por JS).
@@ -189,6 +214,12 @@
   }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init);
   else init();
+
+  // Sessão: 1,5 s depois do load (tempo para o Pixel criar o _fbp); antes disso, se a pessoa sair.
+  function sendSoon() { setTimeout(sendSession, 1500); }
+  if (document.readyState === "complete") sendSoon();
+  else window.addEventListener("load", sendSoon);
+  window.addEventListener("pagehide", sendSession);
 
   // Para botões que não são <a> (ex.: redirecionamento por JS):
   //   location.href = TrackingCapi.checkoutUrl("https://pay.hotmart.com/XXXX");

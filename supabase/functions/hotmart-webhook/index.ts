@@ -6,7 +6,7 @@
 // Nunca loga PII: só ids e mensagens de erro.
 import { db } from "../_shared/db.ts";
 import { redact } from "../_shared/redact.ts";
-import { readDelivery, readHottok, readSale, splitName, splitUtmContent } from "../_shared/parsers/hotmart.ts";
+import { parseSck, readDelivery, readHottok, readSale, splitName, splitUtmContent } from "../_shared/parsers/hotmart.ts";
 import * as h from "../_shared/hash.ts";
 import { isUuidV4 } from "../_shared/validate.ts";
 import { processarPendentes } from "../_shared/capi.ts";
@@ -99,6 +99,7 @@ async function gravarVenda(sql: any, sale: NonNullable<ReturnType<typeof readSal
   const nome = splitName(b.fullName);
   const country = h.normCountry(b.country);
   const utm = splitUtmContent(sess?.utm_content ?? null);
+  const meta = parseSck(sale.sckRaw);
 
   const row = {
     event_id: src ?? crypto.randomUUID(),
@@ -135,6 +136,11 @@ async function gravarVenda(sql: any, sale: NonNullable<ReturnType<typeof readSal
     ad_name: utm.ad,
     utm_split_ambiguo: utm.ambiguo,
     src_raw: sale.srcRaw,
+    sck_raw: sale.sckRaw,
+    meta_campaign_id: meta.campaignId,
+    meta_adset_id: meta.adsetId,
+    meta_ad_id: meta.adId,
+    meta_placement: meta.placement,
     atribuicao,
   };
 
@@ -160,6 +166,11 @@ async function gravarVenda(sql: any, sale: NonNullable<ReturnType<typeof readSal
       st_hash      = coalesce(tracking.tracking_events.st_hash, excluded.st_hash),
       zp_hash      = coalesce(tracking.tracking_events.zp_hash, excluded.zp_hash),
       country_hash = coalesce(tracking.tracking_events.country_hash, excluded.country_hash),
-      src_raw      = coalesce(tracking.tracking_events.src_raw, excluded.src_raw)
+      src_raw      = coalesce(tracking.tracking_events.src_raw, excluded.src_raw),
+      sck_raw          = coalesce(tracking.tracking_events.sck_raw, excluded.sck_raw),
+      meta_campaign_id = coalesce(tracking.tracking_events.meta_campaign_id, excluded.meta_campaign_id),
+      meta_adset_id    = coalesce(tracking.tracking_events.meta_adset_id, excluded.meta_adset_id),
+      meta_ad_id       = coalesce(tracking.tracking_events.meta_ad_id, excluded.meta_ad_id),
+      meta_placement   = coalesce(tracking.tracking_events.meta_placement, excluded.meta_placement)
   `;
 }

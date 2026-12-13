@@ -34,11 +34,10 @@ O domínio da página precisa estar no secret `TRACKING_ALLOWED_ORIGINS` da fun�
 
 ## O que acontece
 
-1. Ao carregar: gera o `event_id` e acrescenta `?src=<event_id>` em todo link para o checkout.
-2. No clique no checkout (inclusive botão do meio e "abrir em nova aba"):
-   - `fbq('track', 'InitiateCheckout', {}, { eventID: event_id })`;
-   - POST para `track-session` com fbp, fbc, client_id do GA4, UTMs, URL e referrer (uma vez por `event_id`).
-3. A função grava em `tracking.sessions` com IP e user-agent tirados dos headers.
+1. Ao carregar: gera o `event_id`, troca o `?src=` da própria URL da página por ele (`history.replaceState`) e acrescenta `?src=<event_id>` em todo link para o checkout. Assim, pop-ups e players que repassam os parâmetros da página também levam o `event_id`.
+2. 1,5 s depois do `load` (ou ao sair da página): POST para `track-session` com fbp, fbc, client_id do GA4, UTMs, URL e referrer (uma vez por `event_id`), sem depender de clique.
+3. No clique num link de checkout (inclusive botão do meio e "abrir em nova aba"): `fbq('track', 'InitiateCheckout', {}, { eventID: event_id })`.
+4. A função grava em `tracking.sessions` com IP e user-agent tirados dos headers.
 
 Botão que não é `<a>`: `location.href = TrackingCapi.checkoutUrl("https://pay.hotmart.com/XXXX")`.
 
