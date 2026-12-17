@@ -140,6 +140,9 @@ export async function processarPendentesGa4(sql: any, limite = 20, hasher?: (s: 
     const rows: Row[] = await tx`
       select * from tracking.tracking_events
       where platform = 'hotmart' and ga4_status = 'pendente'
+        -- só o que dá para resolver agora: venda não paga (pending) só espera e, se entrasse aqui,
+        -- ocupava o lote e travava as aprovadas mais novas (aconteceu em 2026-12-16 com 58 pendentes).
+        and status in ('approved','completed','refunded','chargeback','canceled','expired')
       order by occurred_at
       limit ${limite}
       for update skip locked`;
