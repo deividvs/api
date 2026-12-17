@@ -10,7 +10,10 @@
  * 4. Envia a sessão (fbp, fbc, client_id e session_id do GA4, UTMs, URL) para a edge function track-session
  *    logo depois do carregamento (o botão de compra pode não ser um link que dê para ouvir).
  *    IP e user-agent são lidos pelo servidor, não por aqui.
- * 5. No clique num link de checkout: dispara o Pixel com { eventID: event_id }.
+ * 5. No clique num link de checkout: dispara o Pixel com { eventID: event_id } e avisa o servidor
+ *    (checkout: true), que manda o mesmo InitiateCheckout pela CAPI (Fase 6, desduplica pelo event_id).
+ * 6. Fase 6: ID do visitante (UUID aleatório, 1 ano, cookie _tc_vid + localStorage tc_vid). O servidor
+ *    manda o hash dele como external_id no InitiateCheckout e na Compra.
  *
  * Configuração (atributos no <script> OU window.TRACKING_CAPI_CONFIG antes do script, útil no GTM):
  *   data-endpoint        URL da função: https://<ref>.supabase.co/functions/v1/track-session  (obrigatório)
@@ -124,10 +127,39 @@
     }
   }
 
+  // ---------- ID do visitante (Fase 6): UUID aleatório, fixo por navegador ----------
+  // Vai para a Meta só em hash (external_id), pelo servidor. Não é dado pessoal.
+  // Cookie no domínio mais largo que o navegador aceitar (lp., tri. e sistema. compartilham) + localStorage.
+  var UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+  var VID_COOKIE = "_tc_vid";
+  var UM_ANO_S = 365 * 24 * 3600;
+  function saveVidCookie(v) {
+    var base = "=" + v + "; path=/; max-age=" + UM_ANO_S + "; SameSite=Lax" + (location.protocol === "https:" ? "; Secure" : "");
+    var parts = location.hostname.split(".");
+    // Do mais largo (ex.: victordarido.com.br) ao host inteiro; o navegador recusa sufixos públicos (com.br).
+    for (var i = Math.max(parts.length - 2, 0); i >= 0; i--) {
+      var dom = parts.slice(i).join(".");
+      try { document.cookie = VID_COOKIE + base + "; domain=" + dom; } catch (e) {}
+      if (cookie(VID_COOKIE) === v) return;
+    }
+    try { document.cookie = VID_COOKIE + base; } catch (e) {} // sem domain: só este host
+  }
+  function visitorId() {
+    var v = cookie(VID_COOKIE);
+    if (!v || !UUID_RE.test(v)) { try { v = ls && ls.getItem("tc_vid"); } catch (e) { v = null; } }
+    if (!v || !UUID_RE.test(v)) v = uuidv4();
+    v = v.toLowerCase();
+    saveVidCookie(v); // renova o prazo a cada visita
+    try { if (ls) ls.setItem("tc_vid", v); } catch (e) {}
+    return v;
+  }
+  var visitor = visitorId();
+
   // ---------- event_id e links do checkout ----------
   var eventId = uuidv4();
-  var sent = false;      // sessão enviada
-  var pixelSent = false; // InitiateCheckout disparado
+  var sent = false;         // sessão enviada
+  var checkoutSent = false; // clique no checkout avisado ao servidor
+  var pixelSent = false;    // InitiateCheckout disparado
 
   /** Coloca ?src=<event_id> na URL da própria página (mantém os outros parâmetros e o #). */
   function stampPageUrl() {
@@ -166,6 +198,7 @@
     var u = utms();
     return {
       event_id: eventId,
+      visitor_id: visitor,
       pixel_event_name: PIXEL_EVENT,
       page_url: location.href.slice(0, 2048),
       referrer: document.referrer ? document.referrer.slice(0, 2048) : null,
@@ -185,8 +218,26 @@
   function sendSession() {
     if (sent || !ENDPOINT) return;
     sent = true;
+    post(payload());
+  }
+
+  /**
+   * Fase 6: avisa o clique no checkout (uma vez por event_id). Leva a sessão inteira, então
+   * também serve de envio da sessão se o clique vier antes do load. O servidor manda o
+   * InitiateCheckout para a CAPI com o mesmo event_id do Pixel (desduplica).
+   */
+  function sendCheckout() {
+    if (checkoutSent || !ENDPOINT) return;
+    checkoutSent = true;
+    sent = true;
+    var p = payload();
+    p.checkout = true;
+    post(p);
+  }
+
+  function post(data) {
     // text/plain = requisição "simples" (sem preflight); keepalive garante o envio mesmo saindo da página.
-    var body = JSON.stringify(payload());
+    var body = JSON.stringify(data);
     try {
       fetch(ENDPOINT, {
         method: "POST", mode: "cors", keepalive: true, credentials: "omit",
@@ -205,7 +256,7 @@
         try { window.fbq("track", PIXEL_EVENT, {}, { eventID: eventId }); } catch (e) {}
       }
     }
-    sendSession();
+    sendCheckout();
   }
 
   // Clique (esquerdo, do meio ou "abrir em nova aba") em qualquer link de checkout.

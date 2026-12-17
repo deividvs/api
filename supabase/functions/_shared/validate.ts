@@ -51,6 +51,8 @@ export const gaClientId = (v: unknown) => match(v, GA_CLIENT_ID, 128);
 /** session_id do GA4: número positivo (doc do Measurement Protocol: ^\d+$). */
 export const gaSessionId = (v: unknown) => match(v, /^[1-9]\d{0,19}$/, 20);
 export const eventName = (v: unknown) => match(v, EVENT_NAME, 64);
+/** Fase 6: ID do visitante (UUID v4 do navegador), sempre minúsculo. Inválido vira null. */
+export const visitorId = (v: unknown) => (isUuidV4(v) ? v.toLowerCase() : null);
 
 /** Primeiro IP do x-forwarded-for (o do visitante). Só aceita IPv4/IPv6 bem formado. */
 export function clientIp(req: Request): string | null {

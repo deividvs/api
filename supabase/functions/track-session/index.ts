@@ -53,13 +53,21 @@ Deno.serve(async (req) => {
     utm_campaign: v.text(body.utm_campaign, 500),
     utm_content: v.text(body.utm_content, 500),
     utm_term: v.text(body.utm_term, 500),
+    visitor_id: v.visitorId(body.visitor_id),
+    // Fase 6: clique no checkout. A hora é a do servidor (o navegador não escolhe) e entra na fila da CAPI.
+    checkout_at: body.checkout === true ? new Date() : null,
+    ic_capi_status: body.checkout === true ? "pendente" : null,
   };
 
   try {
     const sql = db();
+    // Reenvio com checkout: true marca o clique uma vez só (coalesce): não duplica o InitiateCheckout.
     await sql`
       insert into tracking.sessions ${sql(row)}
       on conflict (event_id) do update set
+        visitor_id   = coalesce(tracking.sessions.visitor_id, excluded.visitor_id),
+        checkout_at  = coalesce(tracking.sessions.checkout_at, excluded.checkout_at),
+        ic_capi_status = coalesce(tracking.sessions.ic_capi_status, excluded.ic_capi_status),
         fbp          = coalesce(tracking.sessions.fbp, excluded.fbp),
         fbc          = coalesce(tracking.sessions.fbc, excluded.fbc),
         ga_client_id = coalesce(tracking.sessions.ga_client_id, excluded.ga_client_id),

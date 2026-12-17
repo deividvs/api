@@ -21,6 +21,11 @@ export type Decisao =
   | { tipo: "esperar" };
 
 const arr = (v: unknown) => (typeof v === "string" && v ? [v] : undefined);
+/** Lista sem vazios nem repetidos; undefined se não sobrar nada. */
+const ids = (...v: unknown[]) => {
+  const l = [...new Set(v.filter((x): x is string => typeof x === "string" && x !== ""))];
+  return l.length ? l : undefined;
+};
 
 /** Decide o que fazer com uma venda e, se for enviar, monta o evento no formato da CAPI. */
 export function decidir(r: Row, agora = Date.now()): Decisao {
@@ -41,7 +46,8 @@ export function decidir(r: Row, agora = Date.now()): Decisao {
     st: arr(r.st_hash),
     zp: arr(r.zp_hash),
     country: arr(r.country_hash),
-    external_id: arr(r.email_hash), // id estável do comprador, já em hash
+    // id estável do comprador (hash do e-mail) + hash do visitante da página (Fase 6). A doc aceita lista.
+    external_id: ids(r.email_hash, r.visitor_hash),
     client_ip_address: r.client_ip ? String(r.client_ip) : undefined,
     client_user_agent: r.client_ua ?? undefined,
     fbp: r.fbp ?? undefined,

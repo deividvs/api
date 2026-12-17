@@ -123,6 +123,8 @@ async function gravarVenda(sql: any, sale: NonNullable<ReturnType<typeof readSal
     st_hash: await h.hashOrNull(h.normState(b.state)),
     zp_hash: await h.hashOrNull(h.normZip(b.zip)),
     country_hash: await h.hashOrNull(country),
+    // Fase 6: o mesmo hash do visitante que vai no InitiateCheckout (external_id).
+    visitor_hash: await h.hashOrNull(sess?.visitor_id ? String(sess.visitor_id).toLowerCase() : null),
     fbp: sess?.fbp ?? null,
     fbc: sess?.fbc ?? null,
     client_ip: sess?.client_ip ?? null,
@@ -171,7 +173,8 @@ async function gravarVenda(sql: any, sale: NonNullable<ReturnType<typeof readSal
       st_hash      = coalesce(tracking.tracking_events.st_hash, excluded.st_hash),
       zp_hash      = coalesce(tracking.tracking_events.zp_hash, excluded.zp_hash),
       country_hash = coalesce(tracking.tracking_events.country_hash, excluded.country_hash),
-      src_raw      = coalesce(tracking.tracking_events.src_raw, excluded.src_raw),
+      visitor_hash = coalesce(tracking.tracking_events.visitor_hash, excluded.visitor_hash),
+      src_raw     = coalesce(tracking.tracking_events.src_raw, excluded.src_raw),
       sck_raw          = coalesce(tracking.tracking_events.sck_raw, excluded.sck_raw),
       meta_campaign_id = coalesce(tracking.tracking_events.meta_campaign_id, excluded.meta_campaign_id),
       meta_adset_id    = coalesce(tracking.tracking_events.meta_adset_id, excluded.meta_adset_id),

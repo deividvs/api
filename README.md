@@ -101,6 +101,16 @@ Mudanças:
 2. Receiver do webhook ✅ (`hotmart-webhook` ligado na Hotmart em 2026-12-12; falta só a compra real para confirmar o `src`)
 3. Hash + Meta CAPI ✅ em produção (secrets criados; `META_TEST_EVENT_CODE` apagado em 2026-12-13 e as 9 vendas de 12/12 reenviadas como produção)
 3b. Captura das vendas sem sessão ✅ (2026-12-13, ver abaixo)
-4. GA4 Measurement Protocol
-5. Painel
-6. Validador
+4. GA4 Measurement Protocol ✅ (2026-12-13)
+5. Painel ✅ (dashboard.cienciadaconversao.com, repo painel-atribuicao)
+6. ID do visitante + InitiateCheckout pela CAPI (2026-12-17, ver abaixo)
+7. Validador
+
+### Fase 6: ID do visitante (external_id)
+
+- O snippet cria um `visitor_id` (UUID v4 aleatório, 1 ano) no cookie `_tc_vid`, no domínio mais largo aceito (lp., tri. e sistema. compartilham), com cópia no localStorage `tc_vid`. Não é dado pessoal.
+- `track-session` grava o `visitor_id` na sessão. No clique no checkout, o snippet manda a sessão de novo com `checkout: true`: o servidor grava `checkout_at` (hora do servidor) e põe o InitiateCheckout na fila (`ic_capi_status = 'pendente'`).
+- `send-capi` (cron a cada minuto) envia o InitiateCheckout com o **mesmo `event_id` e nome do Pixel** (desduplica com o navegador em até 48 h), `action_source = website`, IP, user-agent, fbp, fbc e `external_id = [sha256(visitor_id)]`. Ignora sessão sem fbp/fbc, sem UA/página ou com mais de 7 dias.
+- Compra: `external_id = [hash do e-mail, sha256(visitor_id)]` quando a venda tem sessão (`tracking_events.visitor_hash`).
+- O Pixel não muda: a doc não cobre chamar `fbq('init')` de novo depois do GTM, então o visitante vai só pela CAPI.
+- Ordem de publicação: migração `20261217000000_tracking_fase6_visitante.sql` → `track-session`, `hotmart-webhook`, `send-capi` → snippet no GTM → teste em "Eventos de teste" do Meta.
