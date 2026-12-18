@@ -8,6 +8,8 @@
 export const CAMPOS = [
   "account_id", "account_currency", "campaign_id", "campaign_name", "adset_id", "adset_name",
   "ad_id", "ad_name", "spend", "impressions", "clicks", "date_start",
+  // Fase 7a (doc reference/ad-account/insights e ads-action-stats, lida em 2026-12-18):
+  "inline_link_clicks", "actions", "video_p75_watched_actions",
 ];
 
 export interface LinhaGasto {
@@ -23,6 +25,11 @@ export interface LinhaGasto {
   impressions: number;
   clicks: number;
   currency: string | null;
+  link_clicks: number;
+  page_views: number;
+  checkouts: number;
+  compras_pixel: number;
+  video_p75: number;
 }
 
 const ID = /^\d{5,25}$/;
@@ -35,6 +42,26 @@ const num = (v: unknown) => {
 const id = (v: unknown) => {
   const s = typeof v === "number" ? String(v) : txt(v, 25);
   return s && ID.test(s) ? s : null;
+};
+
+/** Valor de um action_type numa lista de AdsActionStats ({action_type, value}); 0 se não vier. */
+export function acao(lista: unknown, tipo: string): number {
+  if (!Array.isArray(lista)) return 0;
+  const a = lista.find((x) => x && typeof x === "object" && (x as Record<string, unknown>).action_type === tipo);
+  return a ? Math.round(num((a as Record<string, unknown>).value)) : 0;
+}
+
+/** Soma de uma lista de AdsActionStats (vídeo 75% costuma vir com um item só, video_view). */
+const somaAcoes = (lista: unknown) =>
+  Array.isArray(lista) ? lista.reduce((t, x) => t + Math.round(num((x as Record<string, unknown>)?.value)), 0) : 0;
+
+/** Primeiro tipo presente (os tipos "omni" já agrupam os outros; somar contaria em dobro). */
+const primeira = (lista: unknown, tipos: string[]) => {
+  for (const t of tipos) {
+    const v = acao(lista, t);
+    if (v > 0) return v;
+  }
+  return 0;
 };
 
 /** Converte uma linha da API; null se faltar o essencial (conta, data, anúncio). */
@@ -57,6 +84,11 @@ export function normalizar(r: Record<string, unknown>): LinhaGasto | null {
     impressions: Math.round(num(r.impressions)),
     clicks: Math.round(num(r.clicks)),
     currency: cur && /^[A-Z]{3}$/.test(cur) ? cur : null,
+    link_clicks: Math.round(num(r.inline_link_clicks)),
+    page_views: acao(r.actions, "landing_page_view"),
+    checkouts: primeira(r.actions, ["omni_initiated_checkout", "offsite_conversion.fb_pixel_initiate_checkout"]),
+    compras_pixel: primeira(r.actions, ["omni_purchase", "offsite_conversion.fb_pixel_purchase"]),
+    video_p75: somaAcoes(r.video_p75_watched_actions),
   };
 }
 
@@ -144,6 +176,8 @@ export async function sincronizar(sql: any, dias: number, fetcher = fetch) {
           await tx`insert into tracking.meta_ad_spend ${tx(linhas.slice(i, i + 500))}
                    on conflict (account_id, date, ad_id) do update set
                      spend = excluded.spend, impressions = excluded.impressions, clicks = excluded.clicks,
+                     link_clicks = excluded.link_clicks, page_views = excluded.page_views, checkouts = excluded.checkouts,
+                     compras_pixel = excluded.compras_pixel, video_p75 = excluded.video_p75,
                      campaign_id = excluded.campaign_id, campaign_name = excluded.campaign_name,
                      adset_id = excluded.adset_id, adset_name = excluded.adset_name, ad_name = excluded.ad_name,
                      currency = excluded.currency, updated_at = now()`;
